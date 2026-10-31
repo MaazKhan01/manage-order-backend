@@ -1,3 +1,4 @@
+using DmOrder.Api.Common;
 using DmOrder.Application.Features.Billing;
 
 namespace DmOrder.Api.Endpoints;
@@ -26,6 +27,23 @@ public static class SubscriptionEndpoints
             .WithName("GetSubscription")
             .WithSummary(
                 "The store's plan, trial state and product allowance. Carries no prices - pricing is not set.");
+
+        group.MapPost("/subscription/upgrade-request", async (
+                PlanUpgradeRequest request,
+                RequestPlanUpgradeHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                await handler.HandleAsync(request, cancellationToken);
+                return Results.Accepted();
+            })
+            .WithValidation<PlanUpgradeRequest>()
+            // Same limiter as the AI draft: it sends mail from our domain, and an unbounded one is
+            // how a sending reputation is lost.
+            .RequireRateLimiting(RateLimitPolicies.AiDrafting)
+            .WithName("RequestPlanUpgrade")
+            .WithSummary(
+                "Ask to move onto the paid plan while no payment provider is configured. "
+                + "Emails the platform; creates no subscription.");
 
         return group;
     }
